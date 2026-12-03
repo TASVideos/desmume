@@ -24,6 +24,10 @@ feature. Each entry says what you can do with it — not how it is built.
 - **Shader-based upscaling** — a dozen libretro filter chains (xBRZ, Lanczos3,
   Bicubic, xBR, ScaleFX, super-xBR, …) run as multi-pass filters; only the
   selected chain is compiled and unsupported cases fall back to a plain blit.
+- **A GPU that cannot present is not fatal** — the presenter asks for an adapter
+  that can present to the surface, and an unusable one counts as "unavailable"
+  so the frontend falls back to its own path instead of the process aborting
+  while the swap chain is configured.
 
 ### On-screen display and Lua HUD
 - **GPU-rendered HUD** — OSD text and Lua drawing primitives are drawn on the
@@ -36,6 +40,10 @@ feature. Each entry says what you can do with it — not how it is built.
   is off by default so scripts stay stoppable.
 - **No more stop-script crashes** — scripts, menu callbacks and teardown belong
   to the emulation thread, which removes the UI-thread races behind them.
+- **Auto-reload that works off Linux too** — the console watches the script
+  through inotify, kqueue or a 500 ms stat poll, so an editor's save — including
+  a temp-file-then-rename — reloads it on Linux, macOS and the BSDs. GTK4's
+  reload had never fired at all.
 - **Documented API** — type definitions for all 158 registered names, a
   completeness check, and smoke-test / macro / OSD examples for TAS authors.
 
@@ -79,6 +87,12 @@ feature. Each entry says what you can do with it — not how it is built.
 ### Image scaling, audio and builds
 - **xBRZ 1.9** — 2×–6× texture upscaling, faster than before and without the
   old 64 MB lookup table.
+- **Video filter threads** — worker threads exist only while a CPU filter is
+  running, and the count is a setting (GTK3, GTK4, GTK2 and Windows 3D Settings)
+  instead of always one per core. Bilinear32 and EPX also gained SIMD paths.
+- **Filters stop corrupting memory** — each thread now owns exactly the rows it
+  writes, filters handed an empty row range are skipped, and HQ2x/3x/4x no
+  longer loop or write past the buffer on a one-line surface.
 - **SDL3** — audio, joystick, microphone and window handling on every platform,
   including CI.
 - **Audio and correctness** — SoundTouch 2.4.1 with an ARM64 fallback, correct
@@ -275,6 +289,13 @@ feature. Each entry says what you can do with it — not how it is built.
 - **WGSL shader chains** are selectable from a "GPU Filter" menu on the WebGPU
   display method, and the choice is restored when switching back.
 
+### CPU video filters
+- **Four more chains in the menu** — HQ3x, HQ3xS, HQ4xS and 6xBRZ were missing
+  from View > Video Filter even though the engine already had them.
+- **Thread count** — 3D Settings has a video filter thread count, and the
+  recording compositor now runs the same multithreaded filter as the live view
+  instead of its own single-threaded copy.
+
 ### Movie dialogs (Play Movie / Record Movie)
 - **The whole movie is previewed before it starts** — picking a file fills in its
   ROM (serial, CRC and file name) beside the ROM that is loaded, plus author,
@@ -396,12 +417,15 @@ feature. Each entry says what you can do with it — not how it is built.
   texture options, presentation and GPU filter), Sound, Firmware (nickname,
   message, colour, birthday, language, MAC), Slot 1/Slot 2 devices, Wi-Fi,
   Microphone, Paths (per-category folders plus the screenshot format and
-  file-name pattern), and Hotkeys. The configurable **Fast Forward (Hold)**
-  shortcut shares its setting with GTK3 and is unbound by default. Assigning
-  Tab to it replaces the Tab shortcut for the fast-forward toggle; the toggle
-  remains available in the Emulation menu. Settings the core only reads at
-  boot offer a reset when they change, and each page is reachable straight
-  from the Config menu.
+  file-name pattern), Controls and Hotkeys. Controls maps every DS button on
+  both keyboard and gamepad, shows a button already taken by another action in
+  red, clears one with Escape and can allow Left+Right / Up+Down; Hotkeys
+  rebinds every menu shortcut plus six Turbo keys that auto-fire while held.
+  The configurable **Fast Forward (Hold)** shortcut shares its setting with GTK3
+  and is unbound by default. Assigning Tab to it replaces the Tab shortcut for
+  the fast-forward toggle; the toggle remains available in the Emulation menu.
+  Settings the core only reads at boot offer a reset when they change, and each
+  page is reachable straight from the Config menu.
 - **ROM-level actions** — a ROM Info window (title, game code, maker, cartridge
   and loaded size, CRC32, save type, CPU and 3D engine), import/export of the
   battery save (raw `.sav`, No$GBA, `.dsv`, Action Replay `.duc`/`.dss`), a
@@ -413,14 +437,41 @@ feature. Each entry says what you can do with it — not how it is built.
   Lua console with run/stop/edit, file watching and drag-and-drop. Watch and
   search rows can become cheat entries or new watches.
 - **GPU presentation where available** — WGPU and OpenGL 3D backends, a Screen
-  presentation selector (WebGPU backends or software/Cairo), and the shared
-  GPU filter chains through an offscreen WebGPU path with a plain-blit fallback.
-  Native Wayland presentation requires GTK 4.18 or newer; older GTK4 versions
-  use the GSK/offscreen path to keep the video aligned with the window.
+  presentation selector (one entry per usable WebGPU backend, or software/Cairo),
+  and the shared GPU filter chains. On X11 and Wayland the chains render into a
+  native overlay — an X11 child window or a Wayland sub-surface — so filtered
+  frames reach the compositor without a readback; the Wayland sub-surface needs
+  GTK 4.18 or newer, and older GTK4 versions keep the GSK presentation path so
+  the video stays aligned with the window. Everything else falls back to the
+  offscreen path and, for a chain that cannot run, a plain blit. Choosing
+  Software in Screen presentation stops the overlay from being created at all,
+  and `DESMUME_GTK4_PRESENTATION=offscreen` forces the readback path for A/B.
+- **Sharp on fractional scaling** — 1.25× and 1.5× outputs get a buffer at the
+  next integer scale (2×) that the compositor downsamples, so the overlay and
+  the filter chain no longer switch themselves off on such displays.
+- **Filters sized to the window** — the chain targets the on-screen device-pixel
+  size instead of the 256×192 frame, so xBRZ and Bicubic/Lanczos visibly do
+  something; `gpuScaleFactor` stays a floor for extra supersampling, each frame
+  capped at 3840×2160 because it is read back, and the upscaled frame is sampled
+  linearly so the default nearest filter cannot harden its edges again.
+- **Video filters** — View > Video Filter offers all 26 CPU chains with a
+  thread count in Graphics settings (0 = one per core, capped at 64), and
+  View > Secondary Video Filter picks how the finished frame is sampled: Fast,
+  Nearest-neighbour, Good, Bilinear, Gaussian or Best.
+- **Recording** — the three GTK3 recorders: FFmpeg (container, per-stream
+  encoder, bit rate, layout, gap, swap, rotation and an output-size preview),
+  plus the legacy x264 lossless video and FLAC audio, with the same
+  `[Recording]` keys. Frames are captured before the GPU stage, so a CPU filter
+  can be left out of the file, and recording tells the core to stop skipping
+  frames; a 500 ms watchdog reports a recorder failure and restores the menu.
+- **Opens from the command line** — `desmume game.nds` now loads the ROM
+  instead of being swallowed by the application as an unhandled open request.
 - **A lean frame path** — pooled frames reach the display without a full-frame
   copy; hidden windows stop presenting and inactive ones throttle to about
   10 fps while emulation and audio continue. `DESMUME_GTK4_TIMING=1` reports
-  upload and snapshot timings for diagnosis.
+  widget-side upload and snapshot timings, and `DESMUME_GTK4_PROFILE=1` the
+  colour conversion and WebGPU stage on the emulation thread; both are silent
+  until enabled.
 - **Installable beside GTK3** — its desktop entry and appdata use a separate
   app-id, with a GTK4 man page and CI validation of the packaged assets.
 - **A GTK4-specific disassembler view** — GTK4 dropped `GtkTreeView`, so the
@@ -428,10 +479,11 @@ feature. Each entry says what you can do with it — not how it is built.
   that fit; everything else (the core, the breakpoint list, step/step-over/run
   to return) matches the GTK3 window.
 - **Current limits** — Lua popups, dynamic menus and input-state APIs still use
-  generic fallbacks, there is no GPU HUD or video/audio recording yet, and
-  hotkey remapping, Turbo, the eight debug views and the DSM editor are still
-  missing. Real-ROM pixel comparison and desktop-environment acceptance checks
-  are still pending.
+  generic fallbacks, there is still no GPU HUD, and the eight debug views and the
+  DSM editor are missing. The FFmpeg recorder still needs a build with libav
+  enabled to be exercised, and the X11 and Wayland overlays have so far only been
+  exercised on XWayland, so real-compositor checks, real-ROM pixel comparison and
+  desktop-environment acceptance are still pending.
 
 ---
 
@@ -461,6 +513,15 @@ feature. Each entry says what you can do with it — not how it is built.
 - **Clean switching and shutdown** — HUD resources are released before the
   WebGPU display is torn down, so switching presentation methods or quitting
   no longer crashes.
+
+### Video filters
+- **Secondary sampling choice** — View > Secondary Video Filter offers Fast,
+  Nearest-neighbour, Good, Bilinear, Gaussian and Best. Gaussian was already
+  handled by the drawing code but had no menu entry, and a startup clamp turned
+  any saved value above Bilinear back into nearest.
+- **Filter threads** — Graphics settings carry the shared "Video filter threads"
+  count (0 = one per CPU core, capped at 64); setting 1 gives the bit-exact
+  single-threaded output, the higher counts the faster one.
 
 ### Lua scripting
 - **No development headers needed** — LuaJIT or Lua 5.1 is loaded at runtime;
