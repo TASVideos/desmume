@@ -625,6 +625,9 @@
     <ClCompile Include="dsmeditor.cpp">
       <Filter>frontend\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="featureSearch.cpp">
+      <Filter>frontend\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="wgpu_display.cpp">
       <Filter>frontend\Windows</Filter>
     </ClCompile>
@@ -1170,6 +1173,9 @@
       <Filter>frontend\Windows</Filter>
     </ClInclude>
     <ClInclude Include="dsmeditor.h">
+      <Filter>frontend\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="featureSearch.h">
       <Filter>frontend\Windows</Filter>
     </ClInclude>
     <ClInclude Include="wgpu_display.h">

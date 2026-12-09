@@ -489,6 +489,7 @@
     <ClCompile Include="..\shared\movie_info_core.cpp" />
     <ClCompile Include="DPI.cpp" />
     <ClCompile Include="UiFont.cpp" />
+    <ClCompile Include="featureSearch.cpp" />
     <ClCompile Include="FirmConfig.cpp" />
     <ClCompile Include="fsnitroView.cpp" />
     <ClCompile Include="gbaslot_config.cpp" />
@@ -715,6 +716,7 @@
     <ClInclude Include="..\shared\movie_info_core.h" />
     <ClInclude Include="DPI.h" />
     <ClInclude Include="UiFont.h" />
+    <ClInclude Include="featureSearch.h" />
     <ClInclude Include="FirmConfig.h" />
     <ClInclude Include="fsnitroView.h" />
     <ClInclude Include="gbaslot_config.h" />

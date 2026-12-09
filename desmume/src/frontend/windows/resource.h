@@ -1184,6 +1184,12 @@
 #define ID_LABEL_TEXTURE_SCALING        64007
 #define ID_LABEL_SHADOW_POLYGONS        64009
 
+// Menu command search dialog (featureSearch.cpp)
+#define IDM_FEATURE_SEARCH              64011
+#define IDD_FEATURE_SEARCH              64012
+#define IDC_FEATURE_SEARCH_LIST         64013
+#define IDC_FEATURE_SEARCH_EDIT         64014
+
 // Recording settings dialog and its controls (Media Foundation recorder)
 #define IDD_RECORD_SETTINGS             10016
 

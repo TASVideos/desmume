@@ -102,6 +102,7 @@
 #include "pathsettings.h"
 #include "colorctrl.h"
 #include "ginfo.h"
+#include "featureSearch.h"
 #include "IORegView.h"
 #include "palView.h"
 #include "tileView.h"
@@ -6066,6 +6067,23 @@ DOKEYDOWN:
 				if (tpaused)
 					NDS_UnPause();
 
+				return 0;
+			}
+
+		case IDM_FEATURE_SEARCH:
+			{
+				bool tpaused=false;
+				if (execute)
+				{
+					tpaused=true;
+					NDS_Pause();
+				}
+				const UINT command = ShowFeatureSearch(hAppInst, hwnd, mainMenu);
+				if (tpaused)
+					NDS_UnPause();
+
+				if (command != 0)
+					PostMessage(hwnd, WM_COMMAND, command, 0);
 				return 0;
 			}
 

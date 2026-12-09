@@ -350,6 +350,17 @@ feature. Each entry says what you can do with it — not how it is built.
   fixed-pitch face for disassembler and hex views and a "Use Modern UI Font"
   toggle, so text stays legible at 200%.
 
+### Menu command search
+- **Find a command by name** — a "Search" item in the menu bar opens a list of
+  every menu command under its full path (e.g. `File > Save State > 1`); typing
+  narrows it down (every word must match, in any order, case-insensitive),
+  arrow and Page Up/Down keys move the selection from the edit box, and Enter
+  or double-click runs it with emulation paused.
+- **Nothing to keep in sync** — the list is walked from the live menu when the
+  dialog opens and the pick is posted as an ordinary `WM_COMMAND`, so new menu
+  items appear automatically and the existing handlers run unchanged; greyed-out
+  items are marked "(unavailable)" and refuse to run.
+
 ### Screenshots
 - **Any format the system supports** — encoders are detected at runtime, with
   bundled PNG/BMP writers as fallback, so the executable still starts on old
